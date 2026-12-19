@@ -332,6 +332,38 @@ input:focus,select:focus,textarea:focus{ box-shadow:0 0 0 3px rgba(181,50,46,.12
 .clock-wrap{ max-width:460px; margin:0 auto; }
 @media (max-width:560px){ .content{ padding:16px; } .topbar{ padding:11px 16px; } .tabs{ padding-left:16px; padding-right:16px; } }
 @media (prefers-reduced-motion:reduce){ *{ transition:none!important; scroll-behavior:auto!important; } }
+
+/* ═══════════════════ unslop pass ═══════════════════ */
+/* Type — Korean line breaking; drop uppercase+tracking; soften heavy weights (CJK headings stay 600–700) */
+body{ word-break:keep-all; overflow-wrap:anywhere; letter-spacing:normal; }
+.login-card .sub{ text-transform:none; letter-spacing:0; }
+.section-label{ text-transform:none; letter-spacing:0; font-weight:700; }
+.data-table th{ text-transform:none; letter-spacing:0; }
+.menu-head{ text-transform:none; letter-spacing:0; }
+.kpi-label{ text-transform:none; letter-spacing:.01em; }
+.card h2,.report-title,.report-pl .pl-row.total,.kpi-value{ font-weight:700; }
+/* Color — flatten same-hue gradient bars to solid fills */
+.bar-fill{ background:var(--brand); }
+.ebar-fill{ background:#C9842A; }
+.minibar{ background:var(--brand); }
+/* Color — quiet accent KPIs: no gradient, no glow; the accent moves to the figure and a hairline edge */
+.kpi.accent,.kpi.accent-blue{ background:#fff; border:1px solid var(--line); box-shadow:var(--shadow); }
+.kpi.accent{ border-left:3px solid var(--brand); }
+.kpi.accent-blue{ border-left:3px solid #2E5AAC; }
+.kpi.accent .kpi-label,.kpi.accent-blue .kpi-label{ color:#8A7C6A; }
+.kpi.accent .kpi-value{ color:var(--brand); }
+.kpi.accent-blue .kpi-value{ color:#2E5AAC; }
+.kpi.accent .delta,.kpi.accent-blue .delta{ color:#807460; }
+.kpi.accent .delta.up,.kpi.accent-blue .delta.up{ color:#1F7A43; }
+.kpi.accent .delta.down,.kpi.accent-blue .delta.down{ color:#B5322E; }
+/* Icons — one line-icon set, inheriting the text-role color */
+.ic{ display:inline-block; vertical-align:-3px; flex:none; }
+/* status dots replace ✅ / ⚠️ glyphs */
+.sdot{ display:inline-block; width:8px; height:8px; border-radius:50%; background:#C9B9A3; vertical-align:1px; }
+.sdot.ok{ background:#1F7A43; } .sdot.warn{ background:#C9842A; }
+/* library placeholder mark is quiet and muted */
+.lib-thumb{ color:#B6A890; }
+.lib-att{ color:#9a8a72; }
 </style>
 </head>
 <body>
@@ -363,6 +395,40 @@ const STATUS_FLOW = ["REQUESTED","CONFIRMED","SHIPPING","DELIVERED"];
 let sb = null;
 const state = { user:null, branches:[], menus:[], kits:[], tab:null, lang:(localStorage.getItem("kfr_lang")||"en"), menuUpdatedAt:null };
 const PALETTE = ["#B5322E","#1F7A43","#3A5A82","#C9842A","#7A4DA0","#2A8C8C","#A0522D","#6B7A3A"];
+
+// ── 라인 아이콘 (lucide, inline SVG) — 이모지 대체 ──
+const ICON_PATHS = {
+  "arrow-left":'<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>',
+  "arrow-right":'<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  "check":'<path d="M20 6 9 17l-5-5"/>',
+  "x":'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  "camera":'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3"/>',
+  "camera-off":'<path d="m2 2 20 20"/><path d="M7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14"/><path d="M9.5 4h5L17 7h3a2 2 0 0 1 2 2v7.5"/>',
+  "map-pin":'<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+  "pencil":'<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  "rotate-ccw":'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  "link":'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  "image":'<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.83 0L6 21"/>',
+  "video":'<path d="m22 8-6 4 6 4V8Z"/><rect width="14" height="12" x="2" y="6" rx="2" ry="2"/>',
+  "play":'<polygon points="6 3 20 12 6 21 6 3"/>',
+  "paperclip":'<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+  "megaphone":'<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+  "utensils":'<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+  "clapperboard":'<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+  "pin":'<path d="M12 17v5"/><path d="M15 10V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1v3a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76Z"/>',
+  "alert":'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  "file":'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v5h5"/>',
+  "file-text":'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v5h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  "calendar":'<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+  "plus":'<path d="M5 12h14"/><path d="M12 5v14"/>'
+};
+function ic(name, size){
+  const p = ICON_PATHS[name]; if(!p) return "";
+  const s = size || 16, play = name==="play";
+  return `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="${play?"currentColor":"none"}" stroke="${play?"none":"currentColor"}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+}
+// 상태 점 (✅/⚠️ 대체)
+const sdot = (ok) => `<span class="sdot ${ok?"ok":"warn"}"></span>`;
 
 // ── 다국어 (호점 화면 전용: 영어 기본 + 따갈로그 병기) ──
 const I18N = {
@@ -397,7 +463,7 @@ const I18N = {
   menu_total:{ko:"메뉴 판매 합계",en:"Menu Sales Total",tl:"Kabuuang Benta"},
   recv_total:{ko:"실제 수입 합계",en:"Actual Income Total",tl:"Aktwal na Kita"},
   flag_idle:{ko:"메뉴 수량을 입력하세요",en:"Enter menu quantities / Ilagay ang dami"},
-  flag_ok:{ko:"✓ 일치합니다",en:"✓ Matches / Tugma"},
+  flag_ok:{ko:"일치합니다",en:"Matches / Tugma"},
   save_closing:{ko:"마감 저장",en:"Save Closing",tl:"I-save ang Closing"},
   closing_hint:{ko:"프로모 칸에 가격을 넣으면 그 가격으로 계산됩니다(비우면 기본가). 메뉴 합계와 현금+GCash가 맞아야 정상 마감이에요.",en:"Type a price in the Promo box to use that price (blank = base price). Menu total must match Cash + GCash. / Ang kabuuan ng menu ay dapat tumugma sa Cash + GCash."},
   prev_closing:{ko:"이전 마감",en:"Previous Closings",tl:"Nakaraang Closing"},
@@ -517,7 +583,7 @@ function logout() { attResetCam(); clk.emp = null; state.user = null; renderLogi
 function renderApp() {
   const u = state.user, hq = u.branchId === 0;
   const tabs = hq
-    ? [["dashboard","지점 현황"],["settle","가맹점 정산"],["orders","밀키트 관리"],["supply","☕ 공급요청"],["payouts","지급 장부"],["daily","일별 매출"],["menurank","메뉴 순위"],["report","월별 보고서"],["attend","근태"],["library","자료실"],["manage","관리"]]
+    ? [["dashboard","지점 현황"],["settle","가맹점 정산"],["orders","밀키트 관리"],["supply","공급요청"],["payouts","지급 장부"],["daily","일별 매출"],["menurank","메뉴 순위"],["report","월별 보고서"],["attend","근태"],["library","자료실"],["manage","관리"]]
     : [["closing",tt("tab_closing")],["myorder",tt("tab_order")],["clock",tt("tab_clock")],["library",tt("tab_library")]];
   const role = hq ? "전체 관리" : (u.type==="DIRECT"?tt("direct_branch"):tt("franchise_branch"));
   $("root").innerHTML = `
@@ -571,7 +637,7 @@ async function screenClosing() {
       <div class="card-head"><h2>${b.name} ${tl("closing_title")}</h2>
         <input class="date-pill" type="date" id="clDate" max="${today()}" value="${d.date}" onchange="loadClosingDate(this.value)" style="border:1px solid #D8CDBD;cursor:pointer">
       </div>
-      ${d.editId?`<div class="setup-note" style="margin-bottom:12px">${state.lang==="ko"?`✏️ <b>${d.date}</b> 에 저장된 마감을 <b>수정</b> 중입니다. 저장하면 기존 기록이 갱신됩니다.`:`✏️ Editing the closing already saved for <b>${d.date}</b>. Saving updates that record.`}</div>`:(d.date!==today()?`<div class="setup-note" style="margin-bottom:12px">${state.lang==="ko"?`📅 <b>${d.date}</b> (지난 날짜) 마감을 새로 입력합니다.`:`📅 Entering a closing for <b>${d.date}</b> (past date).`}</div>`:"")}
+      ${d.editId?`<div class="setup-note" style="margin-bottom:12px">${state.lang==="ko"?`${ic("pencil")} <b>${d.date}</b> 에 저장된 마감을 <b>수정</b> 중입니다. 저장하면 기존 기록이 갱신됩니다.`:`${ic("pencil")} Editing the closing already saved for <b>${d.date}</b>. Saving updates that record.`}</div>`:(d.date!==today()?`<div class="setup-note" style="margin-bottom:12px">${state.lang==="ko"?`${ic("calendar")} <b>${d.date}</b> (지난 날짜) 마감을 새로 입력합니다.`:`${ic("calendar")} Entering a closing for <b>${d.date}</b> (past date).`}</div>`:"")}
       <div class="menu-head"><span>${tt("h_menu")}</span><span>${tt("h_price")}</span><span>${tt("h_qty")}</span><span>${tt("h_promo")}</span><span>${tt("h_sub")}</span></div>
       ${menuHtml}
       <div class="section-label">주문차감</div>
@@ -615,13 +681,13 @@ function keyActivate(e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); e
 function freeChipsHTML(){
   const f=closingDraft.free||{}; const ids=Object.keys(f).filter(id=>f[id]>0);
   if(!ids.length) return `<p class="hint" style="margin:6px 0 0">${tt("free_hint")}</p>`;
-  return `<div style="margin-top:6px">`+ids.map(id=>{const m=menuById(id);const nm=m?(m.name_en?m.name+" · "+m.name_en:m.name):id;return `<span class="chip" style="margin:0 6px 6px 0;display:inline-block">${nm} ×${f[id]} <button type="button" class="chip-x" aria-label="${nm} 삭제" onclick="delFree('${id}')">✕</button></span>`;}).join("")+`</div>`;
+  return `<div style="margin-top:6px">`+ids.map(id=>{const m=menuById(id);const nm=m?(m.name_en?m.name+" · "+m.name_en:m.name):id;return `<span class="chip" style="margin:0 6px 6px 0;display:inline-block">${nm} ×${f[id]} <button type="button" class="chip-x" aria-label="${nm} 삭제" onclick="delFree('${id}')">${ic("x",14)}</button></span>`;}).join("")+`</div>`;
 }
 function addFree(){ const s=$("freeSel"); if(!s)return; const id=s.value; const q=Math.max(1,Number($("freeQty").value)||1); if(!closingDraft.free)closingDraft.free={}; closingDraft.free[id]=(closingDraft.free[id]||0)+q; renderFreeList(); }
 function delFree(id){ if(closingDraft.free) delete closingDraft.free[id]; renderFreeList(); }
 function renderFreeList(){ const el=$("freeList"); if(el) el.innerHTML=freeChipsHTML(); }
 function freeSectionHTML(){
-  return `<div class="section-label">🎁 ${tl("free_label")}</div>
+  return `<div class="section-label">${tl("free_label")}</div>
     <div class="add-form">
       <select id="freeSel" aria-label="무료 제공 품목">${state.menus.map(m=>{const lbl=m.name_en?m.name+" · "+m.name_en:m.name;return `<option value="${m.id}">${lbl}</option>`;}).join("")}</select>
       <input id="freeQty" type="number" inputmode="numeric" value="1" min="1" style="width:64px;text-align:center" aria-label="무료 제공 수량">
@@ -935,9 +1001,9 @@ function renderAdminEditor(){
   const d=closingDraft;
   const menuHtml=["GENERAL","SINGLE"].map(cat=>{const ms=state.menus.filter(m=>(m.category||"GENERAL")===cat); if(!ms.length)return ""; return `<div class="section-label">${CAT_LABEL[cat]}</div><div>${ms.map(menuRowHTML).join("")}</div>`;}).join("");
   $("screen").innerHTML=`
-    <button class="btn-mini" onclick="screenDaily()" style="margin-bottom:14px">← 일별 매출로</button>
+    <button class="btn-mini" onclick="screenDaily()" style="margin-bottom:14px">${ic("arrow-left")} 일별 매출로</button>
     <div class="report-title">${branchNameOf(d.branchId)} · ${d.date} <span>· 매출 수정 (관리자)</span></div>
-    <div class="setup-note" style="margin-bottom:12px">${d.editId?`✏️ 저장된 매출을 <b>수정</b> 중입니다 (메뉴 수량·현금·GCash).`:`📝 이 날짜에 매출을 <b>새로 추가</b>합니다.`}</div>
+    <div class="setup-note" style="margin-bottom:12px">${d.editId?`${ic("pencil")} 저장된 매출을 <b>수정</b> 중입니다 (메뉴 수량·현금·GCash).`:`${ic("file-text")} 이 날짜에 매출을 <b>새로 추가</b>합니다.`}</div>
     <div class="grid-2">
     <div class="card">
       <div class="menu-head"><span>메뉴</span><span>가격</span><span>수량</span><span>프로모</span><span>합계</span></div>
@@ -1104,8 +1170,8 @@ async function screenOrders(){
         <td>${itemsTxt}</td>
         <td class="num">${qty}</td>
         <td class="num">${fmt(total)}</td>
-        <td style="white-space:nowrap"><span class="status s-${o.status}">${STATUS_LABEL[o.status]}</span>${o.status!=="DELIVERED"?` <button class="btn-mini" style="padding:3px 8px" onclick="advanceOrder(${o.id},'${next}')">${STATUS_LABEL[next]}→</button>`:""}</td>
-        <td style="white-space:nowrap">${accepted?'<span class="done-mark">장부 등록 ✓</span>':`<button class="btn-mini" onclick="acceptPayout(${o.id})">지급 수락 →</button>`}</td>
+        <td style="white-space:nowrap"><span class="status s-${o.status}">${STATUS_LABEL[o.status]}</span>${o.status!=="DELIVERED"?` <button class="btn-mini" style="padding:3px 8px" onclick="advanceOrder(${o.id},'${next}')">${STATUS_LABEL[next]} ${ic("arrow-right")}</button>`:""}</td>
+        <td style="white-space:nowrap">${accepted?`<span class="done-mark">${ic("check")} 장부 등록</span>`:`<button class="btn-mini" onclick="acceptPayout(${o.id})">지급 수락 ${ic("arrow-right")}</button>`}</td>
       </tr>`;
     }).join("");
     return `<div class="card"><div class="card-head"><h2>${b.name}</h2><span class="badge ${b.type.toLowerCase()}">${b.type==="DIRECT"?"직영":"가맹"}</span></div>
@@ -1115,7 +1181,7 @@ async function screenOrders(){
   }).join("");
   $("screen").innerHTML=`<div class="report-title">밀키트 주문 관리 <span>· 호점별</span></div>
     ${cards||'<p class="empty">주문이 없습니다.</p>'}
-    ${pErr?`<div class="setup-note" style="margin-top:12px">⚠️ '지급 장부' 테이블이 아직 없습니다. <b>supabase/payouts_table.sql</b> 을 Supabase에서 실행하면 지급 수락·장부 기능이 켜집니다.</div>`:""}`;
+    ${pErr?`<div class="setup-note" style="margin-top:12px">${ic("alert")} '지급 장부' 테이블이 아직 없습니다. <b>supabase/payouts_table.sql</b> 을 Supabase에서 실행하면 지급 수락·장부 기능이 켜집니다.</div>`:""}`;
 }
 // ── ☕ 공급요청 (Bahay Cafe 등 → kfr.supply_requests) ───────────
 //  카페 사장이 승인(APPROVED)한 요청부터 여기에 나타남.
@@ -1123,7 +1189,7 @@ async function screenOrders(){
 const SUP_FLOW = ["APPROVED","CONFIRMED","SHIPPING","DELIVERED"];
 const SUP_LABEL = { APPROVED:"신규(승인됨)", CONFIRMED:"주문 확인", SHIPPING:"배송중", DELIVERED:"배송완료" };
 const SUP_NEXT_BTN = { APPROVED:"주문 확인", CONFIRMED:"배송 시작", SHIPPING:"배송 완료" };
-const SUP_SOURCE = { CAFE:["cafe","☕ 카페"], REST:["rest","🍜 호점"] };
+const SUP_SOURCE = { CAFE:["cafe","카페"], REST:["rest","호점"] };
 const supQty = (n) => { const v=Number(n)||0; return Number.isInteger(v)?String(v):String(+v.toFixed(2)); };
 const supEsc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 async function refreshSupplyBadge(){
@@ -1138,7 +1204,7 @@ async function screenSupply(){
     sb.from("supply_requests").select("*").in("status",["APPROVED","CONFIRMED","SHIPPING"]).order("id",{ascending:true}),
     sb.from("supply_requests").select("*").eq("status","DELIVERED").gte("status_at",since).order("status_at",{ascending:false}).limit(30),
   ]);
-  if (open.error) { $("screen").innerHTML = `<div class="setup-note">⚠️ 공급요청 테이블을 읽지 못했어요. kcafe 저장소의 <b>supabase/05_kfood_link.sql</b>까지 실행했는지 확인해주세요.<br><br>오류: ${supEsc(open.error.message)}</div>`; return; }
+  if (open.error) { $("screen").innerHTML = `<div class="setup-note">${ic("alert")} 공급요청 테이블을 읽지 못했어요. kcafe 저장소의 <b>supabase/05_kfood_link.sql</b>까지 실행했는지 확인해주세요.<br><br>오류: ${supEsc(open.error.message)}</div>`; return; }
   const card = (r) => {
     const i = SUP_FLOW.indexOf(r.status), src = SUP_SOURCE[r.source] || ["rest", supEsc(r.source)];
     const next = SUP_FLOW[i+1], prev = i > 0 ? SUP_FLOW[i-1] : null;
@@ -1148,13 +1214,13 @@ async function screenSupply(){
       <div class="sup-steps">${SUP_FLOW.map((_,k)=>`<span class="${k<=i?"on":""}"></span>`).join("")}</div>
       <div class="order-items">${(r.items||[]).map((it)=>`<span class="chip">${supEsc(it.name)} ×${supQty(it.qty)}${supEsc(it.unit||"")}</span>`).join("")}</div>
       ${r.note ? `<div class="muted" style="white-space:pre-wrap;margin-bottom:8px">${supEsc(r.note)}</div>` : ""}
-      <div class="order-foot"><span class="muted">${r.approved_by?`승인: ${supEsc(r.approved_by)} · `:""}${when(r.status_at)}${r.received_at?" · ✅ 카페 입고완료":""}</span>
-        <span style="display:flex;gap:6px">${prev && !r.received_at ? `<button class="btn-mini" style="border-color:#D8CDBD;color:#5E4A36" onclick="advanceSupply(${r.id},'${r.status}','${prev}')">↶ 되돌리기</button>` : ""}
-        ${next ? `<button class="btn-mini" onclick="advanceSupply(${r.id},'${r.status}','${next}')">${SUP_NEXT_BTN[r.status]} →</button>` : ""}</span></div>
+      <div class="order-foot"><span class="muted">${r.approved_by?`승인: ${supEsc(r.approved_by)} · `:""}${when(r.status_at)}${r.received_at?` · ${ic("check")} 카페 입고완료`:""}</span>
+        <span style="display:flex;gap:6px">${prev && !r.received_at ? `<button class="btn-mini" style="border-color:#D8CDBD;color:#5E4A36" onclick="advanceSupply(${r.id},'${r.status}','${prev}')">${ic("rotate-ccw")} 되돌리기</button>` : ""}
+        ${next ? `<button class="btn-mini" onclick="advanceSupply(${r.id},'${r.status}','${next}')">${SUP_NEXT_BTN[r.status]} ${ic("arrow-right")}</button>` : ""}</span></div>
     </div>`;
   };
   const rows = open.data || [], neu = rows.filter((r)=>r.status==="APPROVED"), going = rows.filter((r)=>r.status!=="APPROVED");
-  $("screen").innerHTML = `<div class="report-title">☕ 공급요청 <span>· 카페 사장 승인 완료 건</span></div>
+  $("screen").innerHTML = `<div class="report-title">공급요청 <span>· 카페 사장 승인 완료 건</span></div>
     <div class="card"><div class="card-head"><h2>신규 ${neu.length?`<span class="dot-red">${neu.length}</span>`:""}</h2></div>${neu.map(card).join("") || '<p class="empty">새 요청이 없습니다.</p>'}</div>
     <div class="card"><div class="card-head"><h2>진행 중</h2></div>${going.map(card).join("") || '<p class="empty">진행 중인 요청이 없습니다.</p>'}</div>
     <div class="card"><div class="card-head"><h2>배송완료</h2><span class="muted">최근 30일</span></div>${(done.data||[]).map(card).join("") || '<p class="empty">—</p>'}</div>
@@ -1599,7 +1665,7 @@ async function delExpense(id){
 //  홍보 · 메뉴 · 레시피 · 기타 자료를 사진/영상과 함께 쌓아두는 공용 게시판.
 //  관리자·호점 모두 보고, 글을 올릴 수 있습니다. (회사 기록으로 누적)
 const LIB_CATS = ["홍보","메뉴","레시피","기타"];
-const LIB_ICON = { "홍보":"📣","메뉴":"🍽️","레시피":"🎬","기타":"📌" };
+const LIB_ICON = { "홍보":"megaphone","메뉴":"utensils","레시피":"clapperboard","기타":"pin" };
 const libDraft = { id:null, category:"레시피", media:[] };
 
 function ytId(u){
@@ -1631,10 +1697,10 @@ function libRenderList(){
   const cards = rows.map(libCardHTML).join("") || `<p class="empty" style="grid-column:1/-1">아직 등록된 자료가 없습니다. 위의 ‘＋ 새 글’로 첫 자료를 올려보세요.</p>`;
   $("screen").innerHTML = `
     <div class="report-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-      <div>📚 자료실 <span>· 홍보 · 메뉴 · 레시피 자료 모음</span></div>
+      <div>자료실 <span>· 홍보 · 메뉴 · 레시피 자료 모음</span></div>
       <button class="btn-primary" style="width:auto;padding:10px 20px" onclick="libCompose()">＋ 새 글</button>
     </div>
-    <div class="lib-catbar">${catBtn("ALL","전체")}${LIB_CATS.map(c=>catBtn(c, LIB_ICON[c]+" "+c)).join("")}</div>
+    <div class="lib-catbar">${catBtn("ALL","전체")}${LIB_CATS.map(c=>catBtn(c, ic(LIB_ICON[c])+" "+c)).join("")}</div>
     <div class="lib-grid">${cards}</div>`;
 }
 function libCardHTML(r){
@@ -1642,14 +1708,14 @@ function libCardHTML(r){
   const firstImg = media.find(m=>m.t==="img");
   const hasVid = media.some(m=>m.t!=="img");
   const thumbStyle = firstImg ? `style="background-image:url('${supEsc(firstImg.url)}')"` : "";
-  const inner = firstImg ? (hasVid?`<span class="play">▶</span>`:"") : (hasVid?`<span class="play">▶</span>`:(LIB_ICON[r.category]||"📄"));
+  const inner = firstImg ? (hasVid?`<span class="play">${ic("play",22)}</span>`:"") : (hasVid?`<span class="play">${ic("play",22)}</span>`:ic(LIB_ICON[r.category]||"file",40));
   const when = r.created_at ? new Date(r.created_at).toLocaleDateString("ko-KR",{year:"2-digit",month:"numeric",day:"numeric"}) : "";
   return `<div class="lib-card" onclick="libView(${r.id})" tabindex="0" role="button" onkeydown="keyActivate(event)" aria-label="${supEsc(r.title)} 보기">
-    <div class="lib-thumb" ${thumbStyle}><span class="lib-tag">${LIB_ICON[r.category]||""} ${supEsc(r.category)}</span>${inner}</div>
+    <div class="lib-thumb" ${thumbStyle}><span class="lib-tag">${ic(LIB_ICON[r.category],14)} ${supEsc(r.category)}</span>${inner}</div>
     <div class="lib-body">
       <h3>${supEsc(r.title)}</h3>
       ${r.body?`<div class="ex">${supEsc(r.body)}</div>`:""}
-      <div class="meta"><span>${supEsc(r.author||"")}</span><span>${media.length?`<span class="lib-media-count">📎${media.length}</span> · `:""}${when}</span></div>
+      <div class="meta"><span>${supEsc(r.author||"")}</span><span>${media.length?`<span class="lib-media-count">${ic("paperclip",13)} ${media.length}</span> · `:""}${when}</span></div>
     </div></div>`;
 }
 function libMediaHTML(m){
@@ -1657,7 +1723,7 @@ function libMediaHTML(m){
   if(m.t==="vid") return `<video controls preload="metadata" src="${supEsc(m.url)}"></video>`;
   if(m.t==="yt")  return `<div class="lib-embed"><iframe src="https://www.youtube.com/embed/${supEsc(m.id)}" allowfullscreen allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe></div>`;
   if(m.t==="drive") return `<div class="lib-embed"><iframe src="${supEsc(m.url)}" allowfullscreen></iframe></div>`;
-  return `<a class="lib-linkcard" href="${supEsc(m.url)}" target="_blank" rel="noopener">🔗 ${supEsc(m.name||m.url)}</a>`;
+  return `<a class="lib-linkcard" href="${supEsc(m.url)}" target="_blank" rel="noopener">${ic("link")} ${supEsc(m.name||m.url)}</a>`;
 }
 function libView(id){
   const r = (state._libRows||[]).find(x=>String(x.id)===String(id));
@@ -1666,10 +1732,10 @@ function libView(id){
   const u = state.user, canEdit = u.branchId===0 || String(r.author_id)===String(u.branchId);
   const when = r.created_at ? new Date(r.created_at).toLocaleString("ko-KR",{year:"numeric",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}) : "";
   $("screen").innerHTML = `<div class="lib-detail">
-    <button class="btn-mini" style="border-color:#D8CDBD;color:#5E4A36;margin-bottom:14px" onclick="libRenderList()">← 목록</button>
+    <button class="btn-mini" style="border-color:#D8CDBD;color:#5E4A36;margin-bottom:14px" onclick="libRenderList()">${ic("arrow-left")} 목록</button>
     <div class="card" style="padding:22px 24px">
       <div class="lib-dtop">
-        <span class="lib-tag" style="position:static;background:#FBE9E8">${LIB_ICON[r.category]||""} ${supEsc(r.category)}</span>
+        <span class="lib-tag" style="position:static;background:#FBE9E8">${ic(LIB_ICON[r.category],14)} ${supEsc(r.category)}</span>
         ${canEdit?`<span style="display:flex;gap:6px">
           <button class="btn-mini" style="border-color:#D8CDBD;color:#5E4A36" onclick="libCompose(${r.id})">수정</button>
           <button class="btn-mini" style="background:#FBE4E3;color:#B5322E;border-color:#F0C9C6" onclick="libDelete(${r.id})">삭제</button></span>`:""}
@@ -1689,9 +1755,9 @@ function libCompose(id){
 }
 function libRenderCompose(editing){
   const d=libDraft;
-  const catSel = LIB_CATS.map(c=>`<button type="button" class="lib-cat ${d.category===c?'on':''}" data-c="${c}" onclick="libSetCat('${c}')">${LIB_ICON[c]} ${c}</button>`).join("");
+  const catSel = LIB_CATS.map(c=>`<button type="button" class="lib-cat ${d.category===c?'on':''}" data-c="${c}" onclick="libSetCat('${c}')">${ic(LIB_ICON[c])} ${c}</button>`).join("");
   $("screen").innerHTML = `<div class="lib-form">
-    <button class="btn-mini" style="border-color:#D8CDBD;color:#5E4A36;margin-bottom:14px" onclick="${editing?`libView(${editing.id})`:"libRenderList()"}">← 취소</button>
+    <button class="btn-mini" style="border-color:#D8CDBD;color:#5E4A36;margin-bottom:14px" onclick="${editing?`libView(${editing.id})`:"libRenderList()"}">${ic("arrow-left")} 취소</button>
     <div class="card" style="padding:22px 24px">
       <h2 style="margin-top:0">${editing?"자료 수정":"새 자료 올리기"}</h2>
       <div class="field"><label>분류</label><div class="lib-catsel">${catSel}</div></div>
@@ -1699,9 +1765,9 @@ function libRenderCompose(editing){
       <div class="field"><label>내용 (선택)</label><textarea id="libBody" placeholder="설명, 재료, 순서 등을 자유롭게 적어주세요.">${editing?supEsc(editing.body||""):""}</textarea></div>
       <div class="field"><label>사진 · 영상</label>
         <div class="lib-addrow">
-          <label class="btn-mini">🖼️ 사진 추가<input type="file" accept="image/*" multiple hidden onchange="libPickImages(this)"></label>
-          <button type="button" class="btn-mini" onclick="libAddVideoLink()">🎬 영상 링크(유튜브 등)</button>
-          <label class="btn-mini">📹 영상 파일<input type="file" accept="video/*" hidden onchange="libPickVideo(this)"></label>
+          <label class="btn-mini">${ic("image")} 사진 추가<input type="file" accept="image/*" multiple hidden onchange="libPickImages(this)"></label>
+          <button type="button" class="btn-mini" onclick="libAddVideoLink()">${ic("link")} 영상 링크(유튜브 등)</button>
+          <label class="btn-mini">${ic("video")} 영상 파일<input type="file" accept="video/*" hidden onchange="libPickVideo(this)"></label>
         </div>
         <div class="lib-attach-grid" id="libAtt"></div>
         <p class="hint" style="margin-top:8px">사진은 올릴 때 자동으로 용량을 줄입니다. 레시피 영상은 <b>유튜브/드라이브 링크</b>를 권장해요(저장공간 절약). 직접 올리는 영상 파일은 50MB 이하만 가능합니다.</p>
@@ -1714,11 +1780,11 @@ function libSetCat(c){ libDraft.category=c; document.querySelectorAll(".lib-cats
 function libAttCell(m,i){
   let bg="", icon="";
   if(m.t==="img") bg=`style="background-image:url('${supEsc(m.url)}')"`;
-  else if(m.t==="yt") { bg=`style="background-image:url('https://img.youtube.com/vi/${supEsc(m.id)}/mqdefault.jpg')"`; icon="▶"; }
-  else if(m.t==="vid") icon="📹";
-  else if(m.t==="drive") icon="▶";
-  else icon="🔗";
-  return `<div class="lib-att" ${bg}>${icon?`<span>${icon}</span>`:""}<button type="button" class="rm" onclick="libRemoveAttach(${i})" aria-label="첨부 삭제">✕</button></div>`;
+  else if(m.t==="yt") { bg=`style="background-image:url('https://img.youtube.com/vi/${supEsc(m.id)}/mqdefault.jpg')"`; icon=ic("play",26); }
+  else if(m.t==="vid") icon=ic("video",26);
+  else if(m.t==="drive") icon=ic("play",26);
+  else icon=ic("link",26);
+  return `<div class="lib-att" ${bg}>${icon?`<span>${icon}</span>`:""}<button type="button" class="rm" onclick="libRemoveAttach(${i})" aria-label="첨부 삭제">${ic("x",14)}</button></div>`;
 }
 function libRenderAttach(){ const box=$("libAtt"); if(box) box.innerHTML=libDraft.media.map(libAttCell).join(""); }
 function libRemoveAttach(i){ libDraft.media.splice(i,1); libRenderAttach(); }
@@ -1908,7 +1974,7 @@ async function screenClock(){
     recent = await clkRecentHTML();
   }
   $("screen").innerHTML = `
-    ${hasLoc ? "" : `<div class="setup-note">${aT("⚠️ 이 지점의 좌표가 아직 등록되지 않았습니다. 오른쪽 '지점 위치'에서 매장 안에 있을 때 📍를 눌러 등록하세요. 그 전까지 출근은 ⚠️(위치 미확인)로 기록됩니다.","⚠️ This branch has no coordinates yet. Register them with 📍 under 'Branch location' while inside the store. Until then clock-ins are marked ⚠️ (location unverified).")}</div>`}
+    ${hasLoc ? "" : `<div class="setup-note">${ic("alert")} ${aT("이 지점의 좌표가 아직 등록되지 않았습니다. 오른쪽 '지점 위치' 카드에서 매장 안에 있을 때 위치 등록 버튼을 눌러 주세요. 그 전까지 출근은 '위치 미확인'으로 기록됩니다.","This branch has no coordinates yet. Register them from the 'Branch location' card while inside the store. Until then clock-ins are marked as location unverified.")}</div>`}
     <div class="grid-2">
       <div>${main}${recent}</div>
       <div>${clkBranchLocCard(brow)}${empMgmtHTML(bId, emps)}</div>
@@ -1934,20 +2000,20 @@ async function clkDutyHTML(brow){
   if (open) {
     return `<div class="card clock-wrap">
       <div class="clock-state on">● ${aL("근무 중","On duty","Nagtatrabaho")}</div>${head}
-      <div class="gps-line ${open.verified?"ok":"warn"}">${aT("출근","In")} ${attTimeHM(open.clock_in)} · ${attFmtDur(attDur(open.clock_in, new Date()))} · 📍 ${open.distance_m==null?"—":open.distance_m+"m"} ${open.verified?"✅":"⚠️"}</div>
+      <div class="gps-line ${open.verified?"ok":"warn"}">${aT("출근","In")} ${attTimeHM(open.clock_in)} · ${attFmtDur(attDur(open.clock_in, new Date()))} · ${ic("map-pin")} ${open.distance_m==null?"—":open.distance_m+"m"}</div>
       <button class="btn-primary" id="clockOutBtn" onclick="clkClockOut(${open.id})">${aL("퇴근","Clock out","Labas")}</button>
     </div>`;
   }
   return `<div class="card clock-wrap">
     <div class="clock-state">${aL("근무 전","Not clocked in","Hindi pa pasok")}</div>${head}
     ${stale ? `<div class="setup-note">${aT(`${stale.date} 근무의 퇴근 기록이 없습니다. 본사가 퇴근 시각을 입력해야 합니다. 오늘 출근은 그대로 가능합니다.`,`No clock-out for ${stale.date}. The owner must enter it. You can still clock in today.`)}</div>` : ""}
-    <div id="camBox"><button class="btn-primary" onclick="clkStart()">📷 ${aL("사진 찍고 출근","Take photo & clock in","Kuha ng litrato at pasok")}</button>
+    <div id="camBox"><button class="btn-primary" onclick="clkStart()">${ic("camera")} ${aL("사진 찍고 출근","Take photo & clock in","Kuha ng litrato at pasok")}</button>
       <p class="hint">${aT("앱 안의 카메라로만 찍힙니다(갤러리 불가). 위치도 함께 기록됩니다.","In-app camera only (no gallery). Your location is recorded too.")}</p></div>`;
 }
 async function clkRecentHTML(){
   const { data, error } = await sb.from("attendance").select("id,date,clock_in,clock_out,verified").eq("employee_id", clk.emp.id).order("id", { ascending:false }).limit(10);
   if (error) return "";
-  const rows = (data||[]).map((r) => `<tr><td>${r.date.slice(5)}</td><td class="num">${attTimeHM(r.clock_in)}</td><td class="num">${r.clock_out?attTimeHM(r.clock_out):"…"}</td><td class="num">${r.clock_out?attFmtDur(attDur(r.clock_in,r.clock_out)):"—"}</td><td>${r.verified?"✅":"⚠️"}</td></tr>`).join("");
+  const rows = (data||[]).map((r) => `<tr><td>${r.date.slice(5)}</td><td class="num">${attTimeHM(r.clock_in)}</td><td class="num">${r.clock_out?attTimeHM(r.clock_out):"…"}</td><td class="num">${r.clock_out?attFmtDur(attDur(r.clock_in,r.clock_out)):"—"}</td><td>${sdot(r.verified)}</td></tr>`).join("");
   return `<div class="card"><h2>${aL("최근 기록","Recent records","Mga rekord")}</h2>${rows?`<table class="data-table"><thead><tr><th>${aT("날짜","Date")}</th><th class="num">${aT("출근","In")}</th><th class="num">${aT("퇴근","Out")}</th><th class="num">${aT("근무","Hours")}</th><th></th></tr></thead><tbody>${rows}</tbody></table>`:`<p class="empty">—</p>`}</div>`;
 }
 async function clkStart(){
@@ -1960,7 +2026,7 @@ async function clkStart(){
   catch (e) { box.innerHTML = `<div class="err">${aT("카메라 권한이 거부되었습니다.","Camera permission denied.")}</div><button class="btn-ghost" onclick="screenClock()">${aT("취소","Cancel")}</button>`; return; }
   box.innerHTML = `<div class="cam-wrap"><video id="camVideo" playsinline muted autoplay></video></div>
     <div id="gpsLine" class="gps-line"></div>
-    <button class="btn-primary" onclick="clkCapture()">📸 ${aL("촬영","Take photo","Kuha")}</button>
+    <button class="btn-primary" onclick="clkCapture()">${ic("camera")} ${aL("촬영","Take photo","Kuha")}</button>
     <button class="btn-ghost" onclick="screenClock()">${aT("취소","Cancel")}</button>`;
   clkGpsLine();
   const v = $("camVideo"); v.srcObject = clk.stream; v.play().catch(() => {});
@@ -1973,28 +2039,29 @@ function clkCapture(){
   c.toBlob((b) => { if (!b) return; attStopCamera(); if (clk.url) URL.revokeObjectURL(clk.url);
     clk.blob = b; clk.url = URL.createObjectURL(b);
     $("camBox").innerHTML = `<div class="cam-wrap"><img src="${clk.url}" alt=""></div><div id="gpsLine" class="gps-line"></div>
-      <button class="btn-primary" id="confirmIn" onclick="clkConfirm()">✅ ${aL("출근","Clock in","Pasok")}</button>
-      <button class="btn-ghost" onclick="clkStart()">↺ ${aT("다시","Retake")}</button>`;
+      <button class="btn-primary" id="confirmIn" onclick="clkConfirm()">${ic("check")} ${aL("출근","Clock in","Pasok")}</button>
+      <button class="btn-ghost" onclick="clkStart()">${ic("rotate-ccw")} ${aT("다시","Retake")}</button>`;
     clkGpsLine();
   }, "image/jpeg", 0.6);
 }
 function clkGpsLine(){
   const el = $("gpsLine"); if (!el) return;
+  const pin = ic("map-pin");
   const fence = Number(clk._branch?.geofence_m || 100), slat = clk._branch?.lat, slng = clk._branch?.lng;
   if (clk.pos) {
     const d = attDist(clk.pos.latitude, clk.pos.longitude, slat, slng);
-    if (d == null) { el.className = "gps-line"; el.textContent = aT("📍 위치 기록됨 (지점 좌표 미등록)","📍 Location recorded (branch coords not set)"); return; }
+    if (d == null) { el.className = "gps-line"; el.innerHTML = `${pin} ${aT("위치 기록됨 (지점 좌표 미등록)","Location recorded (branch coords not set)")}`; return; }
     const ok = d <= fence; el.className = "gps-line " + (ok ? "ok" : "warn");
-    el.textContent = `📍 ${aT("매장까지","Store")} ${d}m (±${Math.round(clk.pos.accuracy)}m) ${ok ? "✅" : "⚠️"}`;
-  } else if (clk.posErr) { el.className = "gps-line warn"; el.textContent = aT("📍 위치를 가져오지 못했습니다","📍 Couldn't get location"); }
-  else { el.className = "gps-line"; el.textContent = aT("📍 위치 확인 중…","📍 Getting location…"); }
+    el.innerHTML = `${pin} ${aT("매장까지","Store")} ${d}m (±${Math.round(clk.pos.accuracy)}m)`;
+  } else if (clk.posErr) { el.className = "gps-line warn"; el.innerHTML = `${pin} ${aT("위치를 가져오지 못했습니다","Couldn't get location")}`; }
+  else { el.className = "gps-line"; el.innerHTML = `${pin} ${aT("위치 확인 중…","Getting location…")}`; }
 }
 async function clkConfirm(){
   const btn = $("confirmIn"); if (btn) { btn.disabled = true; btn.textContent = aT("저장 중…","Saving…"); }
-  const restore = () => { if (btn) { btn.disabled = false; btn.innerHTML = `✅ ${aL("출근","Clock in","Pasok")}`; } };
+  const restore = () => { if (btn) { btn.disabled = false; btn.innerHTML = `${ic("check")} ${aL("출근","Clock in","Pasok")}`; } };
   try {
     if (!clk.pos && !clk.posErr) await Promise.race([clk.posPromise, new Promise((r) => setTimeout(r, 10000))]);
-    if (!clk.pos && !confirm(aT("위치 없이 출근할까요? (⚠️로 표시됩니다)","Clock in without location? (marked ⚠️)"))) { restore(); return; }
+    if (!clk.pos && !confirm(aT("위치 없이 출근할까요? ('위치 미확인'으로 표시됩니다)","Clock in without location? (marked as unverified)"))) { restore(); return; }
     const cur = await clkOpenShift(clk.emp.id);
     if (cur && !cur.stale) { toast(aT("이미 출근 중입니다","Already clocked in")); return screenClock(); }
     const bId = Number(state.user.branchId), d = attToday();
@@ -2006,7 +2073,7 @@ async function clkConfirm(){
       .select("clock_in,verified,distance_m").single();
     if (error) throw error;
     attResetCam();
-    toast(`${aT("출근","Clocked in")} ${attTimeHM(data.clock_in)} ${data.verified ? "✅" : "⚠️"}`);
+    toast(`${aT("출근","Clocked in")} ${attTimeHM(data.clock_in)}`);
     screenClock();
   } catch (e) { toast(aT("저장 실패: ","Save failed: ") + (e.message || e)); restore(); }
 }
@@ -2025,7 +2092,7 @@ function clkBranchLocCard(brow){
   return `<div class="card"><h2>${aL("지점 위치","Branch location","Lokasyon")}</h2>
     <div class="kv"><span>${aT("좌표","Coordinates")}</span><b>${has?`${Number(brow.lat).toFixed(5)}, ${Number(brow.lng).toFixed(5)}`:aT("미등록","Not set")}</b></div>
     <div class="kv"><span>${aT("허용 반경","Allowed radius")}</span><b>${Number(brow.geofence_m||100)} m</b></div>
-    <button class="btn-primary" onclick="clkRegisterLoc()">📍 ${aL("이 위치를 지점 좌표로 등록","Set this as branch location","Itakda ang lokasyon dito")}</button>
+    <button class="btn-primary" onclick="clkRegisterLoc()">${ic("map-pin")} ${aL("이 위치를 지점 좌표로 등록","Set this as branch location","Itakda ang lokasyon dito")}</button>
     <p class="hint">${aT("매장 안에서 한 번 눌러 주세요. 출근 시 이 좌표와의 거리로 '매장 출근'을 확인합니다. 반경은 본사가 설정합니다.","Press once while inside the store. Clock-ins are checked against this point. The owner sets the radius.")}</p></div>`;
 }
 async function clkRegisterLoc(){
@@ -2074,12 +2141,12 @@ async function screenAttend(){
   const dates = [...new Set(att.map((r) => r.date))].sort().reverse();
   const cell = (list) => list.map((r, k) => {
     const open = !r.clock_out, e = attEmpById(r.employee_id);
-    const fix = ` <button class="photo-btn" title="${aT("시각 수정","Edit time")}" onclick="attEditShift(${r.id})">${open && r.date < d0 ? aT("퇴근 입력","Set out") : "✏️"}</button>`;
+    const fix = ` <button class="photo-btn" title="${aT("시각 수정","Edit time")}" onclick="attEditShift(${r.id})">${open && r.date < d0 ? aT("퇴근 입력","Set out") : ic("pencil",15)}</button>`;
     const sc = k === 0 && e?.shift_start ? attShiftCalc(e, r.date, list) : null;
     return `<div class="shift ${r.verified?"":"warn"} ${open?"open":""}">
       <b>${attTimeHM(r.clock_in)}–${open ? (r.date === d0 ? aT("근무 중","on duty") : "?") : attTimeHM(r.clock_out)}</b>${r.manual_edit ? ` <span class="muted">${aT("수정됨","edited")}${r.orig_clock_in ? ` (${aT("원래","was")} ${attTimeHM(r.orig_clock_in)})` : ""}</span>` : ""}
       ${sc?.late ? `<span class="late-tag">${aT("지각","late")} ${sc.late}${aT("분","m")}</span>` : ""}<br>
-      📍 ${r.distance_m==null?"—":r.distance_m+"m"} ${r.verified?"✅":"⚠️"}${r.photo_path ? ` <button class="photo-btn" onclick="attShowPhoto(${r.id})">📷</button>` : r.photo_purged_at ? ` <span class="muted" title="${aT("보관기간이 지나 사진 정리됨","Photo removed after retention")}">📷✕</span>` : ""}${fix}
+      ${ic("map-pin",15)} ${r.distance_m==null?"—":r.distance_m+"m"} ${sdot(r.verified)}${r.photo_path ? ` <button class="photo-btn" onclick="attShowPhoto(${r.id})">${ic("camera",15)}</button>` : r.photo_purged_at ? ` <span class="muted" title="${aT("보관기간이 지나 사진 정리됨","Photo removed after retention")}">${ic("camera-off",15)}</span>` : ""}${fix}
       ${r.note ? `<br><span class="muted">${supEsc(r.note)}</span>` : ""}
       ${r.clock_out ? `<br><span class="muted">${attFmtDur(attDur(r.clock_in, r.clock_out))}${r.out_distance_m != null ? ` · ${aT("퇴근","out")} ${r.out_distance_m}m` : ""}</span>` : ""}
     </div>`;
@@ -2090,7 +2157,7 @@ async function screenAttend(){
     const mine = att.filter((r) => r.employee_id === e.id);
     const mins = mine.filter((r) => r.clock_out).reduce((s, r) => s + attDur(r.clock_in, r.clock_out), 0);
     const days = new Set(mine.map((r) => r.date)).size, warn = mine.filter((r) => !r.verified).length;
-    return `<td>${attFmtDur(mins)}<br><span class="muted">${days}${aT("일"," d")}${warn ? ` · ⚠️${warn}` : ""}</span></td>`;
+    return `<td>${attFmtDur(mins)}<br><span class="muted">${days}${aT("일"," d")}${warn ? ` · ${sdot(false)} ${warn}` : ""}</span></td>`;
   }).join("");
   const branchOpts = bs.map((b) => `<option value="${b.id}" ${String(b.id)===String(bId)?"selected":""}>${supEsc(b.name)}</option>`).join("");
   const hasLoc = brow.lat != null && brow.lng != null;
@@ -2104,7 +2171,7 @@ async function screenAttend(){
         <thead><tr><th>${aT("날짜","Date")}</th>${showEmps.map((e) => `<th>${supEsc(attEmpName(e))}</th>`).join("")}</tr></thead>
         <tbody>${body}<tr class="att-total"><td>${aT("월 합계","Total")}</td>${totals}</tr></tbody></table></div>`
         : `<p class="empty">${aT("이 달의 출근 기록이 없습니다.","No attendance this month.")}</p>`}
-      <p class="hint">✅ ${aT("매장 반경 안에서 출근","Clocked in inside the store radius")} · ⚠️ ${aT("반경 밖이거나 위치 없음","Outside the radius or no location")} · ${aT("시각은 모두 서버 기록(필리핀 시간). ✏️로 수정하면 '수정됨'과 원래 시각이 남습니다.","All times are server-recorded (PH time). Edits with ✏️ keep an 'edited' mark and the original time.")}</p>
+      <p class="hint">${sdot(true)} ${aT("매장 반경 안에서 출근","Clocked in inside the store radius")} · ${sdot(false)} ${aT("반경 밖이거나 위치 없음","Outside the radius or no location")} · ${aT("시각은 모두 서버 기록(필리핀 시간). 연필 아이콘으로 수정하면 '수정됨'과 원래 시각이 남습니다.","All times are server-recorded (PH time). Editing keeps an 'edited' mark and the original time.")}</p>
     </div>
     <div class="card"><h2>＋ ${aT("빠진 근무 추가","Add a missing shift")}</h2>
       <div class="add-form"><select id="asEmp" aria-label="staff">${emps.filter((e) => e.active !== false).map((e) => `<option value="${e.id}">${supEsc(attEmpName(e))}</option>`).join("") || `<option value="">${aT("직원 없음","No staff")}</option>`}</select>
@@ -2117,7 +2184,7 @@ async function screenAttend(){
         <div class="kv"><span>${aT("좌표","Coordinates")}</span><b>${hasLoc?`${Number(brow.lat).toFixed(5)}, ${Number(brow.lng).toFixed(5)}`:aT("미등록","Not set")}</b>${hasLoc?` <button class="mng-del" onclick="attClearLoc('${bId}')">${aT("초기화","Reset")}</button>`:""}</div>
         <div class="kv"><span>${aT("표시 주소","Address")}</span><input type="text" value="${supEsc(brow.address||"")}" placeholder="${aT("(선택) 주소","(optional) address")}" onchange="attSetAddress('${bId}',this.value)" style="flex:1;border:1px solid #D8CDBD;border-radius:7px;padding:6px 8px"></div>
         <div class="kv"><span>${aT("허용 반경","Allowed radius")}</span><span><input type="number" min="10" step="10" value="${Number(brow.geofence_m||100)}" onchange="attSetRadius('${bId}',this.value)" style="width:84px;border:1px solid #D8CDBD;border-radius:7px;padding:6px 8px;text-align:right"> m</span></div>
-        <p class="hint">${aT("좌표 등록은 지점 계정이 매장 안에서 '출퇴근' 화면의 📍로 합니다. 본사는 반경·주소를 조정하거나 좌표를 초기화할 수 있습니다.","The branch registers coordinates from its Time Clock screen (📍) inside the store. The owner adjusts radius/address or resets the coordinates.")}</p></div>
+        <p class="hint">${aT("좌표 등록은 지점 계정이 매장 안에서 '출퇴근' 화면의 위치 등록 버튼으로 합니다. 본사는 반경·주소를 조정하거나 좌표를 초기화할 수 있습니다.","The branch registers coordinates from its Time Clock screen inside the store. The owner adjusts radius/address or resets the coordinates.")}</p></div>
       <div>${empMgmtHTML(bId, emps)}</div>
     </div>
     <div class="card"><h2>${aT("출근 사진 보관","Clock-in photo retention")}</h2>
@@ -2131,7 +2198,7 @@ async function attShowPhoto(id){
   if (error) { toast(error.message); return; }
   const e = attEmpById(r.employee_id), m = document.createElement("div");
   m.className = "modal"; m.setAttribute("role", "dialog");
-  m.innerHTML = `<div><img src="${data.signedUrl}" alt=""><div class="modal-cap">${supEsc(attEmpName(e))} · ${r.date} ${attTimeHM(r.clock_in)} · 📍 ${r.distance_m==null?"—":r.distance_m+"m"}${r.accuracy_m != null ? ` (±${r.accuracy_m}m)` : ""} ${r.verified?"✅":"⚠️"}</div></div>`;
+  m.innerHTML = `<div><img src="${data.signedUrl}" alt=""><div class="modal-cap">${supEsc(attEmpName(e))} · ${r.date} ${attTimeHM(r.clock_in)} · ${ic("map-pin",15)} ${r.distance_m==null?"—":r.distance_m+"m"}${r.accuracy_m != null ? ` (±${r.accuracy_m}m)` : ""} ${sdot(r.verified)}</div></div>`;
   const close = () => { m.remove(); document.removeEventListener("keydown", onKey); };
   const onKey = (ev) => { if (ev.key === "Escape") close(); };
   m.onclick = close; document.addEventListener("keydown", onKey); document.body.appendChild(m);
