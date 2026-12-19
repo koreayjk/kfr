@@ -152,5 +152,16 @@ drop policy if exists kfr_att_rw on storage.objects;
 create policy kfr_att_rw on storage.objects for all to anon, authenticated
   using (bucket_id = 'kfr-att') with check (bucket_id = 'kfr-att');
 
--- 6) 기본 설정
+-- 6) 앱 설정 테이블 (없으면 생성) + 기본값
+--    menu_updated_at 등 기존 기능도 이 테이블을 씁니다. 과거에 만들어지지 않았다면 여기서 생성합니다.
+--    (이 테이블이 없어서 이전 실행이 마지막 줄에서 실패 → 전체 롤백되던 문제를 해결)
+create table if not exists kfr.app_settings(
+  key text primary key,
+  value text
+);
+grant all on kfr.app_settings to anon, authenticated;
+alter table kfr.app_settings enable row level security;
+drop policy if exists allow_all on kfr.app_settings;
+create policy allow_all on kfr.app_settings for all using (true) with check (true);
+
 insert into kfr.app_settings(key, value) values ('att_photo_retention_days', '90') on conflict (key) do nothing;
